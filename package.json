@@ -1,7 +1,24 @@
 {
   "name": "nonsteam-artwork-finder",
-  "version": "0.13.1",
-  "description": "Decky Loader artwork finder for latest SteamOS with multilingual phone companion, offline QR pairing, controller crop editor, and per-type artwork management",
+  "version": "0.13.2",
+  "description": "Decky Loader artwork finder for latest SteamOS with Google Images search, multilingual phone companion, offline QR pairing, controller crop editor, and per-type artwork management",
+  "author": "nch0083",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nch0083/non-stean-artwork-finder.git"
+  },
+  "homepage": "https://github.com/nch0083/non-stean-artwork-finder#readme",
+  "bugs": {
+    "url": "https://github.com/nch0083/non-stean-artwork-finder/issues"
+  },
+  "keywords": [
+    "decky",
+    "decky-plugin",
+    "decky-loader",
+    "steam-deck",
+    "steamos",
+    "artwork"
+  ],
   "type": "module",
   "scripts": {
     "build": "rollup -c",

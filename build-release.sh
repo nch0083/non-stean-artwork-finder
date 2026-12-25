@@ -210,7 +210,9 @@ else
   exit 1
 fi
 
+cp "$ZIP_PATH" "$RELEASE_DIR/${PLUGIN_DIR_NAME}.zip"
 echo "Release ZIP: $ZIP_PATH"
+echo "Stable ZIP:  $RELEASE_DIR/${PLUGIN_DIR_NAME}.zip"
 
 if [ "$MODE" = "install" ]; then
   echo "Installing to: $INSTALL_DIR"
