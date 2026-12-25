@@ -141,7 +141,7 @@ class Plugin:
         self.phone_last_seen = 0.0
         self.phone_device = ""
         self.phone_received_total = 0
-        decky.logger.info("NonSteam Artwork Finder v0.13.2 loaded")
+        decky.logger.info("NonSteam Artwork Finder v0.13.3 loaded")
 
     async def _unload(self):
         await self._stop_phone_server()

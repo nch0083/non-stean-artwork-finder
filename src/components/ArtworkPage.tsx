@@ -137,6 +137,8 @@ export default function ArtworkPage() {
   const [visibleCount, setVisibleCount] = useState(12);
   const [phoneSession, setPhoneSession] = useState<PhoneSession | null>(null);
   const [phoneLastId, setPhoneLastId] = useState(0);
+  const searchFieldRef = useRef<any>(null);
+  const searchFocusableRef = useRef<any>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
   const searchRunRef = useRef(0);
   const pendingFocusIndexRef = useRef<number | null>(null);
@@ -145,6 +147,39 @@ export default function ArtworkPage() {
   const phoneCardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeTab, setActiveTab] = useState<"phone" | "web" | "history">("phone");
   const [appliedHistory, setAppliedHistory] = useState<AppliedArtworkRecord[]>([]);
+
+  const openSearchKeyboard = () => {
+    const input =
+      searchFieldRef.current?.m_elInput ??
+      (searchFocusableRef.current?.querySelector?.("input") as HTMLInputElement | null);
+    if (input) {
+      try { input.focus(); } catch { }
+      try { input.click(); } catch { }
+    }
+    try {
+      const vk = (window as any)?.SteamUIStore?.ActiveWindowInstance?.m_VirtualKeyboardManager;
+      vk?.ShowVirtualKeyboard?.();
+    } catch { }
+  };
+
+  useEffect(() => {
+    const input =
+      searchFieldRef.current?.m_elInput ??
+      (searchFocusableRef.current?.querySelector?.("input") as HTMLInputElement | null);
+    if (!input) return;
+
+    const onCancel = (evt: Event) => {
+      evt.stopPropagation();
+      try { searchFocusableRef.current?.focus?.(); } catch { }
+    };
+
+    input.addEventListener("vgp_oncancel", onCancel);
+    input.addEventListener("vgp_onok", onCancel);
+    return () => {
+      input.removeEventListener("vgp_oncancel", onCancel);
+      input.removeEventListener("vgp_onok", onCancel);
+    };
+  }, []);
 
   const appliedTypes = useMemo(() => {
     const set = new Set<ArtworkType>();
@@ -796,8 +831,18 @@ export default function ArtworkPage() {
                   boxSizing: "border-box",
                 }}
               >
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <Focusable
+                  ref={searchFocusableRef}
+                  onActivate={openSearchKeyboard}
+                  onClick={openSearchKeyboard}
+                  noFocusRing
+                  style={{ flex: 1, minWidth: 0 }}
+                >
                   <TextField
+                    // @ts-ignore: ref exposes underlying m_elInput on Steam TextField
+                    ref={searchFieldRef}
+                    focusOnMount={false}
+                    spellCheck={false}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => {
@@ -806,7 +851,7 @@ export default function ArtworkPage() {
                     placeholder={t("gameNamePlaceholder")}
                     bShowClearAction
                   />
-                </div>
+                </Focusable>
                 <DialogButton
                   style={{ width: 46, minWidth: 46, height: 40, padding: 0, flexShrink: 0, scrollMarginTop: 116, scrollMarginBottom: 84 }}
                   disabled={busy || !query.trim()}

@@ -1,7 +1,7 @@
 {
   "name": "NonSteam Artwork Finder",
   "author": "nch0083",
-  "version": "0.13.2",
+  "version": "0.13.3",
   "flags": [
     "debug"
   ],
