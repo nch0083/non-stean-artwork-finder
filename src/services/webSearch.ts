@@ -222,28 +222,124 @@ async function discoverRyuugamesMetadata(base: string, allowAdult = true): Promi
   return { codes: codeList, pages: pageList, message };
 }
 
-async function searchGoogleImages(query: string, limit = 30, allowAdult = true): Promise<ArtworkResult[]> {
-  const url = `https://www.google.com/search?tbm=isch&hl=ko&gl=kr&safe=${allowAdult ? "off" : "active"}&q=${encodeURIComponent(query)}`;
-  const html = await getText(url, { headers: GOOGLE_HEADERS });
+function isGoogleUiAsset(url: string): boolean {
+  const lower = url.toLowerCase();
+  return (
+    lower.includes("google.com/images/branding") ||
+    lower.includes("gstatic.com/ui/") ||
+    lower.includes("gstatic.com/images/branding") ||
+    lower.includes("fonts.gstatic.com") ||
+    lower.includes("googleusercontent.com/a/") ||
+    /favicon|sprite|logo_2x|googleg_/i.test(lower)
+  );
+}
+
+function extractGoogleImagesFromHtml(html: string, limit: number): ArtworkResult[] {
   const out: ArtworkResult[] = [];
   const seen = new Set<string>();
-  const patterns = [
-    /\["(https?:\\\/\\\/[^"\\]+\.(?:jpg|jpeg|png|webp)(?:\?[^"\\]*)?)",(\d+),(\d+)\]/gi,
-    /[?&]imgurl=([^&"<>]+)/gi,
-    /"ou":"(https?:[^"\\]+\.(?:jpg|jpeg|png|webp)[^"\\]*)"/gi,
+  const thumbFallback: ArtworkResult[] = [];
+
+  const addCandidate = (rawUrl: string, w = 0, h = 0, score = 70) => {
+    let image = rawUrl
+      .replace(/\\u003d/gi, "=")
+      .replace(/\\u0026/gi, "&")
+      .replace(/\\u002f/gi, "/")
+      .replace(/\\\//g, "/")
+      .replace(/&amp;/g, "&");
+    try {
+      if (image.includes("%3A%2F%2F") || image.includes("%2F")) {
+        image = decodeURIComponent(image);
+      }
+    } catch { }
+    if (!/^https?:\/\//i.test(image) || isGoogleUiAsset(image)) return;
+    const key = image.split("#")[0];
+    if (seen.has(key)) return;
+    seen.add(key);
+
+    if (image.includes("encrypted-tbn0.gstatic.com/images")) {
+      thumbFallback.push(candidate("Google Images", image, "", "https://www.google.com/imghp", w, h, 50));
+      return;
+    }
+    if (out.length < limit) {
+      out.push(candidate("Google Images", image, "", "https://www.google.com/imghp", w, h, score));
+    }
+  };
+
+  // 1. High-resolution original URLs embedded in Google Images script payloads
+  const fullResPatterns = [
+    /\["(https?:(?:\\\/\\\/|\/\/)[^"\\]+\.(?:jpe?g|png|webp)(?:\?[^"\\]*)?)",\s*(\d+),\s*(\d+)\]/gi,
+    /\["(https?:(?:\\\/\\\/|\/\/)[^"\\]{12,})",\s*(\d{3,4}),\s*(\d{3,4})\]/gi,
+    /[?&]imgurl=([^&"<>\\\s]+)/gi,
+    /"ou":"(https?:[^"\\]+)"/gi,
   ];
 
-  for (const re of patterns) {
+  for (const re of fullResPatterns) {
     let m: RegExpExecArray | null;
     while ((m = re.exec(html)) && out.length < limit) {
-      let image = m[1].replace(/\\u003d/g, "=").replace(/\\u0026/g, "&").replace(/\\\//g, "/");
-      try { image = decodeURIComponent(image); } catch { }
-      if (!image.startsWith("http") || seen.has(image)) continue;
-      seen.add(image);
-      out.push(candidate("Google", image, "", "", Number(m[2]) || 0, Number(m[3]) || 0, 60));
+      const n1 = Number(m[2]) || 0;
+      const n2 = Number(m[3]) || 0;
+      // Google AF_initDataCallback often uses [url, height, width]
+      addCandidate(m[1], n2, n1, 75);
+    }
+  }
+
+  // 2. Reliable Google encrypted thumbnail fallback (especially for basic HTML / gbv=1 responses)
+  const thumbRe = /https?:\/\/encrypted-tbn0\.gstatic\.com\/images\?q=tbn:[^"'\\\s<>]+/gi;
+  let tm: RegExpExecArray | null;
+  while ((tm = thumbRe.exec(html)) && thumbFallback.length < limit) {
+    addCandidate(tm[0], 0, 0, 50);
+  }
+
+  if (out.length < limit) {
+    for (const item of thumbFallback) {
+      if (out.length >= limit) break;
+      out.push(item);
     }
   }
   return out;
+}
+
+async function searchGoogleImages(query: string, limit = 30, allowAdult = true): Promise<ArtworkResult[]> {
+  const safe = allowAdult ? "off" : "active";
+  const q = encodeURIComponent(query);
+  const endpoints = [
+    {
+      url: `https://www.google.com/search?udm=2&hl=ko&gl=kr&safe=${safe}&q=${q}`,
+      headers: BRAVE_HEADERS,
+    },
+    {
+      url: `https://www.google.com/search?tbm=isch&hl=ko&gl=kr&safe=${safe}&q=${q}`,
+      headers: GOOGLE_HEADERS,
+    },
+    {
+      url: `https://www.google.com/search?tbm=isch&gbv=1&hl=ko&gl=kr&safe=${safe}&q=${q}`,
+      headers: GOOGLE_HEADERS,
+    },
+  ];
+
+  const merged: ArtworkResult[] = [];
+  const seen = new Set<string>();
+
+  for (const ep of endpoints) {
+    if (merged.length >= limit) break;
+    try {
+      const html = await getText(ep.url, { headers: ep.headers });
+      const found = extractGoogleImagesFromHtml(html, limit);
+      for (const item of found) {
+        if (seen.has(item.url)) continue;
+        seen.add(item.url);
+        merged.push(item);
+        if (merged.length >= limit) break;
+      }
+      // If the first endpoint already returned plenty of high-res results, stop early.
+      const highResCount = merged.filter((x) => !x.url.includes("encrypted-tbn0.gstatic.com")).length;
+      if (highResCount >= Math.min(12, limit)) break;
+    } catch {
+      // try next Google Images endpoint
+    }
+  }
+
+  return merged;
 }
 
 async function searchBraveImages(query: string, limit = 30, allowAdult = true): Promise<ArtworkResult[]> {
@@ -601,10 +697,10 @@ export async function searchWebImages(
     };
   }
   if (sourceMode === "google") {
-    const google = await runSource("Google Images", () => searchGoogleImages(imageQuery, 40, allowAdult));
+    const google = await runSource("Google Images", () => searchGoogleImages(base, 40, allowAdult));
     return {
       engine: google.results.length ? "Google Images" : "google",
-      query: imageQuery,
+      query: base,
       results: dedupe(google.results, type, maxResults),
       diagnostics: [{ source: google.source, ok: google.ok, count: google.results.length, message: google.message }],
     };

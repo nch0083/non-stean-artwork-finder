@@ -6,9 +6,10 @@ import {
   PanelSection,
   PanelSectionRow,
   showModal,
+  TextField,
 } from "@decky/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FaHistory, FaMobileAlt, FaSearch, FaTrash } from "react-icons/fa";
+import { FaGoogle, FaHistory, FaMobileAlt, FaSearch, FaTrash } from "react-icons/fa";
 import { CROP_SIZE } from "../constants";
 import { artworkTypeLabel, getLanguage, t } from "../i18n";
 import {
@@ -27,7 +28,7 @@ import {
 } from "../services/phoneCompanion";
 import { getLargeSetting, getSetting, setLargeSetting, setSetting } from "../services/settings";
 import { searchWebImages, withTimeout } from "../services/webSearch";
-import type { AppliedArtworkRecord, ArtworkResult, ArtworkType } from "../types";
+import type { AppliedArtworkRecord, ArtworkResult, ArtworkType, SearchMode } from "../types";
 import { APP_VERSION } from "../version";
 import { ArtworkEditorModal } from "./ArtworkEditorModal";
 import { PhoneCompanionModal } from "./PhoneCompanionModal";
@@ -124,7 +125,7 @@ export default function ArtworkPage() {
 
   const [query, setQuery] = useState(fallbackName);
   const [type, setType] = useState<ArtworkType>("grid_p");
-  const mode = "smart" as const;
+  const [searchMode, setSearchMode] = useState<SearchMode>("smart");
   const allowAdult = true;
   const [webItems, setWebItems] = useState<ArtworkResult[]>([]);
   const [phoneItems, setPhoneItems] = useState<ArtworkResult[]>([]);
@@ -204,8 +205,10 @@ export default function ArtworkPage() {
       body: error instanceof Error ? error.message : String(error),
     });
 
-  async function doSearch() {
+  async function doSearch(overrideMode?: SearchMode) {
     if (!query.trim()) return;
+    const activeMode = overrideMode ?? searchMode;
+    if (overrideMode && overrideMode !== searchMode) setSearchMode(overrideMode);
     const runId = Date.now();
     searchRunRef.current = runId;
     setBusy(true);
@@ -221,8 +224,8 @@ export default function ArtworkPage() {
       const gameQuery = /\bgame\b/i.test(baseQuery) ? baseQuery : `${baseQuery} game`;
       const [primary, gameExtra] = await withTimeout(
         Promise.all([
-          searchWebImages(baseQuery, SEARCH_TYPE, 40, allowAdult, mode),
-          searchWebImages(gameQuery, SEARCH_TYPE, 40, allowAdult, mode),
+          searchWebImages(baseQuery, SEARCH_TYPE, 40, allowAdult, activeMode),
+          searchWebImages(gameQuery, SEARCH_TYPE, 40, allowAdult, activeMode),
         ]),
         20000,
         t("search"),
@@ -783,73 +786,112 @@ export default function ArtworkPage() {
           <SectionHeader title={t("search")} description={t("phoneCompanionDescription")} />
           <PanelSectionRow>
             <div style={{ width: "100%", display: "grid", gap: 10 }}>
-              <div
+              <Focusable
+                flow-children="horizontal"
                 style={{
                   width: "100%",
                   display: "flex",
                   alignItems: "center",
                   gap: 8,
-                  padding: "0 8px 0 14px",
-                  minHeight: 52,
-                  borderRadius: 12,
-                  background: "rgba(0,0,0,0.22)",
-                  border: `1px solid ${UI_COLORS.border}`,
                   boxSizing: "border-box",
                 }}
               >
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !busy && query.trim()) void doSearch();
-                  }}
-                  placeholder={t("gameNamePlaceholder")}
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    width: "100%",
-                    background: "transparent",
-                    border: "none",
-                    outline: "none",
-                    color: "white",
-                    fontSize: 15,
-                    lineHeight: 1.3,
-                  }}
-                />
-                <Focusable
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 8,
-                    flexShrink: 0,
-                  }}
-                >
-                  <DialogButton
-                    style={{ width: 46, minWidth: 46, height: 40, padding: 0, flexShrink: 0, scrollMarginTop: 116, scrollMarginBottom: 84 }}
-                    disabled={busy || !query.trim()}
-                    onClick={() => void doSearch()}
-                  >
-                    <FaSearch />
-                  </DialogButton>
-                  <DialogButton
-                    style={{
-                      width: 46,
-                      minWidth: 46,
-                      height: 40,
-                      padding: 0,
-                      flexShrink: 0,
-                      border: phoneSession ? `1px solid ${UI_COLORS.greenBorder}` : "1px solid transparent",
-                      background: phoneSession ? UI_COLORS.greenSoft : undefined,
-                      scrollMarginTop: 116,
-                      scrollMarginBottom: 84,
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <TextField
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !busy && query.trim()) void doSearch();
                     }}
-                    onClick={() => void openPhoneCompanion()}
-                  >
-                    <FaMobileAlt />
-                  </DialogButton>
-                </Focusable>
-              </div>
+                    placeholder={t("gameNamePlaceholder")}
+                    bShowClearAction
+                  />
+                </div>
+                <DialogButton
+                  style={{ width: 46, minWidth: 46, height: 40, padding: 0, flexShrink: 0, scrollMarginTop: 116, scrollMarginBottom: 84 }}
+                  disabled={busy || !query.trim()}
+                  onClick={() => void doSearch()}
+                >
+                  <FaSearch />
+                </DialogButton>
+                <DialogButton
+                  style={{
+                    width: 46,
+                    minWidth: 46,
+                    height: 40,
+                    padding: 0,
+                    flexShrink: 0,
+                    border: searchMode === "google" ? `1px solid ${UI_COLORS.accentBorder}` : "1px solid transparent",
+                    background: searchMode === "google" ? UI_COLORS.accentSoft : undefined,
+                    scrollMarginTop: 116,
+                    scrollMarginBottom: 84,
+                  }}
+                  disabled={busy || !query.trim()}
+                  onClick={() => void doSearch("google")}
+                >
+                  <FaGoogle />
+                </DialogButton>
+                <DialogButton
+                  style={{
+                    width: 46,
+                    minWidth: 46,
+                    height: 40,
+                    padding: 0,
+                    flexShrink: 0,
+                    border: phoneSession ? `1px solid ${UI_COLORS.greenBorder}` : "1px solid transparent",
+                    background: phoneSession ? UI_COLORS.greenSoft : undefined,
+                    scrollMarginTop: 116,
+                    scrollMarginBottom: 84,
+                  }}
+                  onClick={() => void openPhoneCompanion()}
+                >
+                  <FaMobileAlt />
+                </DialogButton>
+              </Focusable>
+
+              <Focusable
+                flow-children="horizontal"
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+                  gap: 6,
+                  width: "100%",
+                }}
+              >
+                {(
+                  [
+                    { id: "smart", label: "Smart" },
+                    { id: "google", label: "Google" },
+                    { id: "steam", label: "Steam" },
+                    { id: "dlsite", label: "DLsite" },
+                    { id: "brave", label: "Brave" },
+                  ] as Array<{ id: SearchMode; label: string }>
+                ).map((source) => {
+                  const active = searchMode === source.id;
+                  return (
+                    <DialogButton
+                      key={source.id}
+                      style={{
+                        width: "100%",
+                        minWidth: 0,
+                        padding: "6px 6px",
+                        fontSize: 12,
+                        border: active ? `1px solid ${UI_COLORS.accentBorder}` : "1px solid transparent",
+                        background: active ? UI_COLORS.accentSoft : undefined,
+                        opacity: active ? 1 : 0.68,
+                        fontWeight: active ? 700 : 500,
+                      }}
+                      disabled={busy}
+                      onClick={() => {
+                        setSearchMode(source.id);
+                        if (query.trim()) void doSearch(source.id);
+                      }}
+                    >
+                      {source.label}
+                    </DialogButton>
+                  );
+                })}
+              </Focusable>
 
               {busy && (
                 <div style={{ display: "grid", gap: 6 }}>

@@ -1,6 +1,6 @@
 {
   "name": "nonsteam-artwork-finder",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Decky Loader artwork finder for latest SteamOS with multilingual phone companion, offline QR pairing, controller crop editor, and per-type artwork management",
   "type": "module",
   "scripts": {
