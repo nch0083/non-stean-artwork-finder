@@ -1,0 +1,19 @@
+{
+  "name": "NonSteam Artwork Finder",
+  "author": "DeckArt MVP",
+  "version": "0.12.4",
+  "flags": [
+    "debug"
+  ],
+  "api_version": 1,
+  "publish": {
+    "tags": [
+      "artwork",
+      "non-steam",
+      "web-search",
+      "dlsite",
+      "ryuugames"
+    ],
+    "description": "Multilingual phone companion with improved controller navigation, mobile multi-image transfer, reversed crop controls, live connection status, and per-artwork-type controls."
+  }
+}
