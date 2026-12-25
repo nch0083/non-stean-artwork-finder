@@ -28,7 +28,7 @@ export default definePlugin(() => {
     icon: <FaImages />,
     onDismount() {
       routerHook.removeRoute("/nonsteam-artwork/:appid");
-      menuPatch.unpatch();
+      menuPatch?.unpatch();
     },
   };
 });

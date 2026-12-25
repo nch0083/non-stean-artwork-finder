@@ -1,84 +1,37 @@
-# NonSteam Artwork Finder v0.11.0
+# NonSteam Artwork Finder v0.13.0
 
-## v0.12.2
-- Fixed Decky TypeScript build error caused by unsupported `title`/`aria-label` props on `DialogButton`.
-- Kept the clear-all button icon-only while preserving hidden descriptive text inside the button.
+Decky Loader plugin for SteamOS / Steam Deck to find, transfer from your phone, crop with a controller, and apply custom artwork (**Capsule / Wide / Hero / Logo**) for non-Steam and Steam games.
 
+## What's New in v0.13.0
 
-## Multilingual UI update
+### Latest SteamOS & Decky Loader Compatibility
+- **Steam Client (React 19) & `@decky/ui` v5 support**: Replaced legacy `fakeRenderComponent`/`findModuleByExport` `LibraryContextMenu` discovery with `@decky/ui` v5 `findVar` + `shouldComponentUpdate` patching and submenu guards.
+- **Decky SDK upgrade**: Updated to `@decky/ui` `^5.0.4`, `@decky/api` `^1.2.0`, `rollup` `^4.71.1`, and `typescript` `^5.9.3`.
+- **Python 3.12+ / SteamOS 3.8+ backend**: Replaced deprecated `asyncio.get_event_loop()` with `asyncio.get_running_loop()`, improved offline LAN IP discovery, and ensured clean socket teardown on unload.
+- **Offline SVG QR Code**: Bundled `qrcode.react` so phone pairing QR codes render instantaneously without external internet APIs.
 
-- Added **Korean / English / Japanese** UI translations.
-- Default language is **Auto**: Korean for `ko`, Japanese for `ja`, and English for other system languages.
-- Added a plugin setting to choose **Auto / 한국어 / English / 日本語** manually.
-- Localized the game context-menu action, Artwork Finder page, crop editor, status/toast messages, history controls, and phone companion dialog.
-- The phone companion web page now opens in the language currently active on Steam Deck.
-- Artwork type labels are localized while search source/service names remain unchanged.
+### UI & UX Improvements
+- **Modularized components**: Split the frontend into `ArtworkPage`, `ArtworkEditorModal`, `PhoneCompanionModal`, `Settings`, and shared SteamOS-native `ui` primitives.
+- **Header & Status**: Displays game title, AppID, applied slot progress (`N/4`), and active phone companion status at a glance.
+- **Accented Tabs & Empty States**: Clear active tab highlights with counts, visual progress bar during web search/validation, and direct CTA buttons in empty states.
+- **Crop Editor Enhancements**: Added a 3×3 rule-of-thirds overlay in active crop mode, aspect-ratio tags with applied checkmarks on slot selectors, and a live zoom indicator bar.
+- **History & Safety**: Localized per-slot clear buttons (`t("clearApplied", ...)`) with confirmation dialogs and Applied/Empty slot status badges.
+- **Phone Companion Mobile Web UI**: Refined touch-friendly upload zone, per-file size badges, and animated upload progress bar.
 
-## Previous v0.9.0 controller / apply flow
-
-- Phone image cards now use explicit **2-column D-pad navigation**:
-  - Left / Right moves within the row.
-  - Up / Down moves between rows.
-- Removed the per-image Capsule / Wide / Hero / Logo quick-apply buttons.
-- Selecting an image now opens the editor, where you choose the artwork type, adjust the crop, and apply.
-- History now includes **Applied artwork by type** for Capsule, Wide, Hero, and Logo.
-- Each artwork type has its own **Clear applied** action, so custom artwork can be removed independently by type.
-- Existing applied history remains available for reapply / saved-history removal.
-
-## Phone companion
-
-- Multi-image phone transfer and saved phone gallery remain enabled.
-- Received phone images stay available per game until removed.
-
-## Build
+## Build & Install
 
 ```sh
 sh build-release.sh
 ```
 
-Install directly:
+Build and install directly to Decky Loader on Steam Deck:
 
 ```sh
 sh build-release.sh --install
 ```
 
-## v0.9.0
-- Phone image delete action changed to a compact trash icon.
-- Delete icon is now fully gamepad-focusable.
-- Down from a phone image focuses its delete icon; Up returns to the image.
-- Left/Right moves between delete icons in the same row; Down moves to the delete icon in the next row when available.
+Or install the generated `release/NonSteamArtworkFinder-v0.13.0.zip` via **Decky → Settings → Developer → Install Plugin from ZIP**.
 
-## v0.11.0 - Phone companion improvements
+## Multilingual Support
 
-- Reuses the active phone pairing session when the companion dialog is reopened instead of rotating the token and clearing the receive queue.
-- Adds phone heartbeat status so the Deck dialog can show whether a phone is actually connected, the detected device label, and the number of images received in the current session.
-- Keeps multi-file phone upload with preview, verified batch send, and per-image removal before transfer.
-- Keeps Korean, English, and Japanese text for the new phone workflow.
-
-
-## v0.12.0
-- Phone image grid: pressing Up on the first row now returns focus to the Phone/Web/History tab strip.
-- Crop mode D-pad movement is reversed on all four directions.
-- Removed clipboard paste transfer from the phone companion.
-- Added per-image removal before sending from the phone page.
-- Made the phone Send/Clear action bar sticky for easier use with long selections.
-
-
-## v0.12.1
-- Fixed controller Up navigation from the first row of phone-received images back to the Phone/Web/History tabs by accepting Steam direction button codes used by this plugin.
-- Moved per-image delete to an overlay button and added delete confirmation dialogs.
-- Changed Clear all to an icon-only action with confirmation.
-- Before crop/edit mode starts, the control guide now shows only `A Edit`; full controls appear after entering edit mode.
-
-## v0.12.4
-
-- Replaced the custom delete confirmation layout with Decky's native compact `ConfirmModal`.
-- Delete confirmations now size to the title/description and Cancel/Delete controls instead of leaving an oversized dialog background.
-- Kept the destructive warning styling and existing confirmation behavior.
-- Bumped source/plugin/package version to 0.12.4.
-
-## v0.12.3
-- Removed the individual phone-image delete icon entirely.
-- Phone image cards now expose `A Edit` and `X Delete`; X opens the existing delete confirmation dialog before removal.
-- Reworked first-row Up navigation to use Steam's native gamepad navigation tree (`BTakeFocus`) and the card's own document instead of relying only on DOM `focus()`. This is intended to make Up reliably return to the Phone/Web/History tab strip in QAM.
-- Bumped source/plugin/package version to 0.12.3.
+- Supports **Korean (한국어) / English / Japanese (日本語)** with automatic system language detection and manual override in the QAM plugin settings.

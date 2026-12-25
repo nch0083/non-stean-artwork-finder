@@ -1,7 +1,7 @@
 {
   "name": "NonSteam Artwork Finder",
   "author": "DeckArt MVP",
-  "version": "0.12.4",
+  "version": "0.13.0",
   "flags": [
     "debug"
   ],
@@ -14,6 +14,6 @@
       "dlsite",
       "ryuugames"
     ],
-    "description": "Multilingual phone companion with improved controller navigation, mobile multi-image transfer, reversed crop controls, live connection status, and per-artwork-type controls."
+    "description": "SteamOS / Decky Loader artwork finder with multilingual phone companion, offline QR pairing, controller crop editor, and per-type artwork management."
   }
 }

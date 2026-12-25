@@ -1,6 +1,7 @@
 import asyncio
 import html
 import json
+import re
 import secrets
 import socket
 import time
@@ -16,66 +17,119 @@ MAX_BATCH_ITEMS = 12
 
 PHONE_TRANSLATIONS = {
     "en": {
-        "page_title": "Artwork Finder Phone", "title": "Artwork Finder", "connected": "Deck connected",
-        "intro": "Same Wi-Fi companion for sending artwork to Steam Deck.", "no_title": "No game title supplied",
-        "web_search": "Web Search", "step1": "Find and save artwork on your phone.",
+        "page_title": "Artwork Finder Phone",
+        "title": "Artwork Finder",
+        "connected": "Deck connected",
+        "connected_live": "Live connection",
+        "remove": "Remove",
+        "intro": "Same Wi-Fi companion for sending artwork to Steam Deck.",
+        "no_title": "No game title supplied",
+        "web_search": "Web Search",
+        "step1": "Find and save artwork on your phone.",
         "step2": "Select several images below and send them with one tap.",
         "step3": "On Steam Deck, open Phone and choose the image you want to apply.",
-        "send_images": "Send images", "send_desc": "Select up to {max} images. They are prepared together and sent as one verified batch, so the Deck can confirm every selected image was accepted.",
-        "none_selected": "No images selected.", "clear": "Clear",
+        "send_images": "Send images",
+        "choose_files_cta": "Choose images from gallery",
+        "choose_files_sub": "PNG, JPG, WebP · up to {max} images",
+        "send_desc": "Select up to {max} images. They are prepared together and sent as one verified batch, so the Deck can confirm every selected image was accepted.",
+        "none_selected": "No images selected.",
+        "clear": "Clear",
         "tip": "Recommended: each image under 8 MB. Total selection under about 24 MB. The Deck confirms the accepted image count before the phone reports success.",
-        "send_failed": "Send failed", "could_not_read": "Could not read", "file": "file", "image": "image",
-        "selected": "selected", "max": "max", "choose_first": "Choose image files first.",
-        "select_up_to": "Select up to {max} images.", "selection_too_large": "Selection is too large. Keep the total under about 24 MB.",
-        "image_label": "Image", "preparing": "Preparing", "larger_than": "is larger than 12 MB.",
-        "sending_batch": "Sending {count} image(s) as one batch…", "deck_accepted_error": "Deck accepted {accepted}/{total} images.",
+        "send_failed": "Send failed",
+        "could_not_read": "Could not read",
+        "file": "file",
+        "image": "image",
+        "selected": "selected",
+        "max": "max",
+        "choose_first": "Choose image files first.",
+        "select_up_to": "Select up to {max} images.",
+        "selection_too_large": "Selection is too large. Keep the total under about 24 MB.",
+        "image_label": "Image",
+        "preparing": "Preparing",
+        "larger_than": "is larger than 12 MB.",
+        "sending_batch": "Sending {count} image(s) as one batch…",
+        "deck_accepted_error": "Deck accepted {accepted}/{total} images.",
         "accepted_success": "{accepted}/{total} images accepted by Steam Deck. Open the Phone tab on Deck to review them.",
-        "transfer_complete": "Transfer complete · {accepted}/{total} accepted ✓"
+        "transfer_complete": "Transfer complete · {accepted}/{total} accepted ✓",
     },
     "ko": {
-        "page_title": "아트워크 찾기 - 휴대폰", "title": "아트워크 찾기", "connected": "Deck 연결됨",
-        "intro": "같은 Wi-Fi에서 휴대폰 이미지를 Steam Deck으로 전송합니다.", "no_title": "게임 제목 없음",
-        "web_search": "웹 검색", "step1": "휴대폰에서 아트워크를 찾아 원하는 이미지를 저장합니다.",
+        "page_title": "아트워크 찾기 - 휴대폰",
+        "title": "아트워크 찾기",
+        "connected": "Deck 연결됨",
+        "connected_live": "실시간 연결",
+        "remove": "제거",
+        "intro": "같은 Wi-Fi에서 휴대폰 이미지를 Steam Deck으로 전송합니다.",
+        "no_title": "게임 제목 없음",
+        "web_search": "웹 검색",
+        "step1": "휴대폰에서 아트워크를 찾아 원하는 이미지를 저장합니다.",
         "step2": "아래에서 여러 이미지를 선택한 뒤 한 번에 전송합니다.",
         "step3": "Steam Deck의 휴대폰 탭에서 적용할 이미지를 선택합니다.",
-        "send_images": "이미지 보내기", "send_desc": "최대 {max}개의 이미지를 선택할 수 있습니다. 선택한 이미지는 한 번의 검증된 배치로 전송되며 Deck에서 전체 수신 여부를 확인합니다.",
-        "none_selected": "선택한 이미지가 없습니다.", "clear": "초기화",
+        "send_images": "이미지 보내기",
+        "choose_files_cta": "갤러리에서 이미지 선택",
+        "choose_files_sub": "PNG, JPG, WebP · 최대 {max}개 선택",
+        "send_desc": "최대 {max}개의 이미지를 선택할 수 있습니다. 선택한 이미지는 한 번의 검증된 배치로 전송되며 Deck에서 전체 수신 여부를 확인합니다.",
+        "none_selected": "선택한 이미지가 없습니다.",
+        "clear": "초기화",
         "tip": "권장: 이미지당 8MB 이하, 전체 약 24MB 이하. 휴대폰에는 Deck이 수신한 이미지 수를 확인한 뒤 성공으로 표시됩니다.",
-        "send_failed": "전송 실패", "could_not_read": "파일을 읽을 수 없음:", "file": "파일", "image": "이미지",
-        "selected": "개 선택", "max": "최대", "choose_first": "먼저 이미지 파일을 선택하세요.",
-        "select_up_to": "최대 {max}개의 이미지를 선택하세요.", "selection_too_large": "선택 용량이 너무 큽니다. 전체를 약 24MB 이하로 줄이세요.",
-        "image_label": "이미지", "preparing": "준비 중", "larger_than": "파일이 12MB보다 큽니다.",
-        "sending_batch": "이미지 {count}개를 한 번에 전송 중…", "deck_accepted_error": "Deck이 {total}개 중 {accepted}개만 수신했습니다.",
+        "send_failed": "전송 실패",
+        "could_not_read": "파일을 읽을 수 없음:",
+        "file": "파일",
+        "image": "이미지",
+        "selected": "개 선택",
+        "max": "최대",
+        "choose_first": "먼저 이미지 파일을 선택하세요.",
+        "select_up_to": "최대 {max}개의 이미지를 선택하세요.",
+        "selection_too_large": "선택 용량이 너무 큽니다. 전체를 약 24MB 이하로 줄이세요.",
+        "image_label": "이미지",
+        "preparing": "준비 중",
+        "larger_than": "파일이 12MB보다 큽니다.",
+        "sending_batch": "이미지 {count}개를 한 번에 전송 중…",
+        "deck_accepted_error": "Deck이 {total}개 중 {accepted}개만 수신했습니다.",
         "accepted_success": "{total}개 중 {accepted}개를 Steam Deck이 수신했습니다. Deck의 휴대폰 탭에서 확인하세요.",
-        "transfer_complete": "전송 완료 · {accepted}/{total} 수신 ✓"
+        "transfer_complete": "전송 완료 · {accepted}/{total} 수신 ✓",
     },
     "ja": {
-        "page_title": "アートワーク検索 - スマホ", "title": "アートワーク検索", "connected": "Deck接続済み",
-        "intro": "同じWi-Fiからスマホ画像をSteam Deckへ送信します。", "no_title": "ゲームタイトルなし",
-        "web_search": "Web検索", "step1": "スマホでアートワークを探し、使いたい画像を保存します。",
+        "page_title": "アートワーク検索 - スマホ",
+        "title": "アートワーク検索",
+        "connected": "Deck接続済み",
+        "connected_live": "リアルタイム接続",
+        "remove": "削除",
+        "intro": "同じWi-Fiからスマホ画像をSteam Deckへ送信します。",
+        "no_title": "ゲームタイトルなし",
+        "web_search": "Web検索",
+        "step1": "スマホでアートワークを探し、使いたい画像を保存します。",
         "step2": "下で複数画像を選び、一度に送信します。",
         "step3": "Steam Deckのスマホタブで適用する画像を選びます。",
-        "send_images": "画像を送信", "send_desc": "最大{max}枚の画像を選択できます。1つの検証済みバッチとして送信し、Deckが全画像の受信を確認します。",
-        "none_selected": "画像が選択されていません。", "clear": "クリア",
+        "send_images": "画像を送信",
+        "choose_files_cta": "ギャラリーから画像を選択",
+        "choose_files_sub": "PNG, JPG, WebP · 最大{max}枚",
+        "send_desc": "最大{max}枚の画像を選択できます。1つの検証済みバッチとして送信し、Deckが全画像の受信を確認します。",
+        "none_selected": "画像が選択されていません。",
+        "clear": "クリア",
         "tip": "推奨: 1枚8MB以下、合計約24MB以下。Deckが受信枚数を確認してから成功と表示します。",
-        "send_failed": "送信失敗", "could_not_read": "読み込めません:", "file": "ファイル", "image": "画像",
-        "selected": "枚選択", "max": "最大", "choose_first": "先に画像ファイルを選択してください。",
-        "select_up_to": "最大{max}枚の画像を選択してください。", "selection_too_large": "選択容量が大きすぎます。合計を約24MB以下にしてください。",
-        "image_label": "画像", "preparing": "準備中", "larger_than": "は12MBを超えています。",
-        "sending_batch": "{count}枚の画像を一括送信中…", "deck_accepted_error": "Deckは{total}枚中{accepted}枚を受信しました。",
+        "send_failed": "送信失敗",
+        "could_not_read": "読み込めません:",
+        "file": "ファイル",
+        "image": "画像",
+        "selected": "枚選択",
+        "max": "最大",
+        "choose_first": "先に画像ファイルを選択してください。",
+        "select_up_to": "最大{max}枚の画像を選択してください。",
+        "selection_too_large": "選択容量が大きすぎます。合計を約24MB以下にしてください。",
+        "image_label": "画像",
+        "preparing": "準備中",
+        "larger_than": "は12MBを超えています。",
+        "sending_batch": "{count}枚の画像を一括送信中…",
+        "deck_accepted_error": "Deckは{total}枚中{accepted}枚を受信しました。",
         "accepted_success": "{total}枚中{accepted}枚をSteam Deckが受信しました。Deckのスマホタブで確認してください。",
-        "transfer_complete": "転送完了 · {accepted}/{total} 受信 ✓"
+        "transfer_complete": "転送完了 · {accepted}/{total} 受信 ✓",
     },
 }
-
-PHONE_TRANSLATIONS["en"].update({"connected_live": "Live connection", "remove": "Remove"})
-PHONE_TRANSLATIONS["ko"].update({"connected_live": "실시간 연결", "remove": "제거"})
-PHONE_TRANSLATIONS["ja"].update({"connected_live": "リアルタイム接続", "remove": "削除"})
 
 
 class Plugin:
     async def _main(self):
-        self.loop = asyncio.get_event_loop()
+        self.loop = asyncio.get_running_loop()
         self.phone_server = None
         self.phone_port = None
         self.phone_token = None
@@ -87,38 +141,42 @@ class Plugin:
         self.phone_last_seen = 0.0
         self.phone_device = ""
         self.phone_received_total = 0
-        decky.logger.info("NonSteam Artwork Finder v0.12.0 loaded")
+        decky.logger.info("NonSteam Artwork Finder v0.13.0 loaded")
 
     async def _unload(self):
         await self._stop_phone_server()
+        decky.logger.info("NonSteam Artwork Finder unloaded")
 
     async def _stop_phone_server(self):
         server = getattr(self, "phone_server", None)
         if server is not None:
-            server.close()
             try:
-                await server.wait_closed()
+                server.close()
+                await asyncio.wait_for(server.wait_closed(), timeout=3.0)
             except Exception:
                 pass
         self.phone_server = None
         self.phone_port = None
 
     def _local_ip(self):
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            sock.connect(("8.8.8.8", 80))
-            ip = sock.getsockname()[0]
-            if ip and not ip.startswith("127."):
-                return ip
-        except Exception:
-            pass
-        finally:
-            sock.close()
+        # Try multiple targets so offline / local-only Wi-Fi routers still resolve LAN IP.
+        for target in (("8.8.8.8", 80), ("192.168.1.1", 80), ("10.0.0.1", 80), ("172.16.0.1", 80)):
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                sock.connect(target)
+                ip = sock.getsockname()[0]
+                if ip and not ip.startswith("127.") and not ip.startswith("169.254."):
+                    return ip
+            except Exception:
+                pass
+            finally:
+                sock.close()
 
         try:
-            ip = socket.gethostbyname(socket.gethostname())
-            if ip and not ip.startswith("127."):
-                return ip
+            for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+                ip = info[4][0]
+                if ip and not ip.startswith("127.") and not ip.startswith("169.254."):
+                    return ip
         except Exception:
             pass
         return "127.0.0.1"
@@ -134,6 +192,7 @@ class Plugin:
                     self._handle_phone_client,
                     host="0.0.0.0",
                     port=port,
+                    reuse_address=True,
                 )
                 self.phone_port = port
                 decky.logger.info(f"Phone companion listening on 0.0.0.0:{port}")
@@ -186,8 +245,6 @@ class Plugin:
         elif "iPad" in ua:
             device = "iPad"
         elif "Android" in ua:
-            # Android UA commonly exposes the model after the Android version.
-            import re
             match = re.search(r"Android[^;)]*;\s*([^;)]+?)(?:\s+Build[/;]|;|\))", ua)
             model = match.group(1).strip() if match else "Android"
             device = model if model and model != "K" else "Android phone"
@@ -295,44 +352,115 @@ class Plugin:
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <title>{html.escape(text["page_title"])}</title>
 <style>
-:root {{ color-scheme: dark; font-family: system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }}
+:root {{
+  color-scheme: dark;
+  font-family: system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --bg: #0c1117;
+  --card: #161f29;
+  --card-border: #263545;
+  --accent: #1a9fff;
+  --accent-strong: #3db2ff;
+  --green: #4ade80;
+  --text: #f0f5fa;
+  --muted: #9eb0c2;
+}}
 * {{ box-sizing: border-box; }}
-body {{ margin:0; background:#0e1319; color:#eef3f8; }}
-main {{ max-width:760px; margin:0 auto; padding:14px 14px 36px; }}
-.card {{ background:#18212a; border:1px solid #2a3948; border-radius:18px; padding:16px; margin-bottom:14px; box-shadow:0 10px 28px rgba(0,0,0,.22); }}
-.topline {{ display:flex; align-items:center; justify-content:space-between; gap:12px; }}
-h1 {{ font-size:23px; margin:0; letter-spacing:-.2px; }}
-h2 {{ font-size:18px; margin:0 0 7px; }}
-.muted {{ color:#aab7c5; font-size:13px; line-height:1.5; }}
-.connected {{ display:inline-flex; align-items:center; gap:7px; padding:6px 10px; border-radius:999px; background:#12331f; border:1px solid #265e3c; color:#b9f7cf; font-size:12px; font-weight:700; white-space:nowrap; }}
-.dot {{ width:8px; height:8px; border-radius:50%; background:#62d98b; box-shadow:0 0 0 3px rgba(98,217,139,.12); }}
-.query {{ margin-top:12px; padding:11px 12px; border-radius:12px; background:#101820; border:1px solid #304153; font-size:15px; font-weight:700; word-break:break-word; }}
-.links {{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }}
-button, .button {{ appearance:none; border:0; border-radius:12px; background:#2f7fe7; color:#fff; padding:13px 14px; font-size:15px; font-weight:700; text-align:center; text-decoration:none; display:block; cursor:pointer; }}
-button.secondary, .button.secondary {{ background:#24313d; border:1px solid #3a4d60; }}
-button.ghost {{ background:#151d25; border:1px solid #334353; color:#d6e0eb; }}
-button:disabled {{ opacity:.45; cursor:default; }}
-.upload-zone {{ margin-top:12px; border:1px dashed #5a7087; border-radius:14px; background:#111922; padding:16px; text-align:center; }}
-.upload-zone input[type=file] {{ width:100%; color:#dce6ef; }}
-.filemeta {{ font-size:13px; color:#b8c5d1; margin-top:8px; line-height:1.45; }}
-.preview-grid {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }}
-.preview-item {{ position:relative; background:#0f161e; border:1px solid #2f4050; border-radius:12px; overflow:hidden; }}
-.preview-remove {{ position:absolute; top:6px; right:6px; width:30px; height:30px; padding:0; border-radius:999px; background:rgba(8,12,16,.82); border:1px solid rgba(255,255,255,.18); font-size:18px; line-height:1; }}
-.preview-thumb {{ width:100%; aspect-ratio:1 / 1; background:#0a0f14; overflow:hidden; }}
-.preview-thumb img {{ width:100%; height:100%; object-fit:cover; display:block; }}
-.preview-name {{ padding:7px 8px; font-size:11px; color:#dce6ef; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
-.actions {{ position:sticky; bottom:max(8px, env(safe-area-inset-bottom)); z-index:5; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-top:12px; padding:8px; border-radius:14px; background:rgba(24,33,42,.94); border:1px solid #34485b; backdrop-filter:blur(8px); }}
-.status {{ min-height:24px; padding-top:9px; font-size:13px; color:#9fd0ff; line-height:1.45; }}
-.success {{ display:none; margin-top:10px; padding:11px 12px; border-radius:12px; background:#12331f; border:1px solid #265e3c; color:#c8f7d8; font-size:13px; line-height:1.45; }}
-.tip {{ margin-top:10px; padding:10px 12px; border-radius:12px; background:#111922; border:1px solid #2b3948; color:#cfd9e3; font-size:12px; line-height:1.5; }}
-.steps {{ display:grid; gap:7px; margin-top:12px; }}
-.step {{ display:grid; grid-template-columns:28px minmax(0,1fr); gap:8px; align-items:start; font-size:13px; color:#d4dee8; line-height:1.45; }}
-.num {{ width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:999px; background:#101820; border:1px solid #334455; font-weight:700; }}
-.small {{ font-size:12px; color:#93a6b8; }}
-@media (max-width:520px) {{
-  .links {{ grid-template-columns:1fr 1fr; }}
-  .preview-grid {{ grid-template-columns:repeat(2,minmax(0,1fr)); }}
-  .actions {{ grid-template-columns:1fr; }}
+body {{
+  margin: 0;
+  background: radial-gradient(circle at top right, rgba(26,159,255,.12), transparent 45%), var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+}}
+main {{ max-width: 720px; margin: 0 auto; padding: 16px 14px 42px; }}
+.card {{
+  background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01)), var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 18px;
+  padding: 18px;
+  margin-bottom: 14px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.28);
+}}
+.topline {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }}
+h1 {{ font-size: 22px; margin: 0; letter-spacing: -.3px; }}
+h2 {{ font-size: 17px; margin: 0 0 6px; }}
+.muted {{ color: var(--muted); font-size: 13px; line-height: 1.5; }}
+.connected {{
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 11px; border-radius: 999px;
+  background: rgba(34,197,94,.14); border: 1px solid rgba(74,222,128,.35);
+  color: #bbf7d0; font-size: 12px; font-weight: 700; white-space: nowrap;
+}}
+.dot {{
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 3px rgba(74,222,128,.2);
+  animation: pulse 2s infinite;
+}}
+@keyframes pulse {{
+  0%, 100% {{ opacity: 1; }}
+  50% {{ opacity: .55; }}
+}}
+.query {{
+  margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+  background: #0e161f; border: 1px solid #2c3e52;
+  font-size: 15px; font-weight: 700; word-break: break-word;
+}}
+.links {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }}
+button, .button {{
+  appearance: none; border: 0; border-radius: 12px;
+  background: linear-gradient(180deg, var(--accent-strong), var(--accent));
+  color: #fff; padding: 13px 14px; font-size: 15px; font-weight: 700;
+  text-align: center; text-decoration: none; display: block; cursor: pointer;
+  transition: transform .12s ease, opacity .12s ease;
+}}
+button:active, .button:active {{ transform: scale(.98); }}
+button.secondary, .button.secondary {{ background: #22303e; border: 1px solid #35495e; }}
+button.ghost {{ background: #141d26; border: 1px solid #2e4052; color: #d6e2ee; }}
+button:disabled {{ opacity: .42; cursor: default; transform: none; }}
+.upload-zone {{
+  margin-top: 12px; border: 1.5px dashed #4a6580; border-radius: 16px;
+  background: rgba(15,23,32,.85); padding: 18px 14px; text-align: center;
+}}
+.file-picker-label {{
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px; padding: 16px 12px; border-radius: 12px;
+  background: rgba(26,159,255,.12); border: 1px solid rgba(26,159,255,.35);
+  color: #e2f2ff; font-weight: 700; font-size: 15px; cursor: pointer;
+}}
+.file-picker-sub {{ font-size: 12px; font-weight: 500; color: var(--muted); }}
+.upload-zone input[type=file] {{ display: none; }}
+.filemeta {{ font-size: 13px; color: #c4d3e0; margin-top: 10px; line-height: 1.45; }}
+.preview-grid {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }}
+.preview-item {{ position: relative; background: #0d141c; border: 1px solid #2c3e50; border-radius: 12px; overflow: hidden; }}
+.preview-remove {{
+  position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0;
+  border-radius: 999px; background: rgba(10,14,19,.86); border: 1px solid rgba(255,255,255,.22);
+  font-size: 17px; line-height: 1; z-index: 2;
+}}
+.preview-size {{
+  position: absolute; bottom: 32px; left: 6px; padding: 2px 6px; border-radius: 6px;
+  background: rgba(10,14,19,.82); font-size: 10px; font-weight: 600; color: #dbe7f3;
+}}
+.preview-thumb {{ width: 100%; aspect-ratio: 1 / 1; background: #090e13; overflow: hidden; }}
+.preview-thumb img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+.preview-name {{ padding: 6px 8px; font-size: 11px; color: #dce6ef; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }}
+.actions {{
+  position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px;
+  margin-top: 14px; padding: 8px; border-radius: 14px;
+  background: rgba(22,31,41,.94); border: 1px solid #32475c; backdrop-filter: blur(10px);
+}}
+.progress-track {{ display: none; height: 6px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 10px; }}
+.progress-fill {{ height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width .18s ease; }}
+.status {{ min-height: 22px; padding-top: 8px; font-size: 13px; color: #9fd0ff; line-height: 1.45; }}
+.success {{ display: none; margin-top: 10px; padding: 11px 12px; border-radius: 12px; background: rgba(34,197,94,.14); border: 1px solid rgba(74,222,128,.35); color: #ccfbe0; font-size: 13px; line-height: 1.45; }}
+.tip {{ margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #101821; border: 1px solid #263647; color: #bfd0df; font-size: 12px; line-height: 1.5; }}
+.steps {{ display: grid; gap: 8px; margin-top: 14px; }}
+.step {{ display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 9px; align-items: start; font-size: 13px; color: #d4dee8; line-height: 1.45; }}
+.num {{ width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: rgba(26,159,255,.14); border: 1px solid rgba(26,159,255,.35); color: #8ed2ff; font-weight: 700; font-size: 12px; }}
+@media (max-width: 520px) {{
+  .preview-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+  .actions {{ grid-template-columns: 1fr; }}
 }}
 </style>
 </head>
@@ -343,7 +471,7 @@ button:disabled {{ opacity:.45; cursor:default; }}
       <h1>{html.escape(text["title"])}</h1>
       <div class="connected"><span class="dot"></span>{html.escape(text["connected"])}</div>
     </div>
-    <div class="muted" style="margin-top:7px;">{html.escape(text["intro"])}</div>
+    <div class="muted" style="margin-top:6px;">{html.escape(text["intro"])}</div>
     <div class="query">{query or html.escape(text["no_title"])}</div>
     <div class="links">
       <a id="google" class="button secondary" target="_blank" rel="noreferrer">Google Images</a>
@@ -360,6 +488,10 @@ button:disabled {{ opacity:.45; cursor:default; }}
     <h2>{html.escape(text["send_images"])}</h2>
     <div class="muted">{html.escape(text["send_desc"].format(max=MAX_BATCH_ITEMS))}</div>
     <div class="upload-zone">
+      <label class="file-picker-label" for="fileInput">
+        <span>{html.escape(text["choose_files_cta"])}</span>
+        <span class="file-picker-sub">{html.escape(text["choose_files_sub"].format(max=MAX_BATCH_ITEMS))}</span>
+      </label>
       <input id="fileInput" type="file" accept="image/*" multiple />
       <div id="fileInfo" class="filemeta">{html.escape(text["none_selected"])}</div>
       <div id="previewGrid" class="preview-grid" hidden></div>
@@ -368,6 +500,7 @@ button:disabled {{ opacity:.45; cursor:default; }}
       <button id="sendFiles" disabled>{html.escape(text["send_images"])}</button>
       <button id="clearFiles" class="ghost" disabled>{html.escape(text["clear"])}</button>
     </div>
+    <div id="progressTrack" class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
     <div id="fileStatus" class="status"></div>
     <div id="successBox" class="success"></div>
     <div class="tip">{html.escape(text["tip"])}</div>
@@ -385,6 +518,8 @@ const fileInfo = document.getElementById('fileInfo');
 const previewGrid = document.getElementById('previewGrid');
 const sendFiles = document.getElementById('sendFiles');
 const clearFiles = document.getElementById('clearFiles');
+const progressTrack = document.getElementById('progressTrack');
+const progressFill = document.getElementById('progressFill');
 const fileStatus = document.getElementById('fileStatus');
 const successBox = document.getElementById('successBox');
 let previewUrls = [];
@@ -392,6 +527,22 @@ let selectedFiles = [];
 
 document.getElementById('google').href = 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(query ? (query + ' game') : 'game artwork');
 document.getElementById('web').href = 'https://www.google.com/search?q=' + enc;
+
+function formatBytes(bytes) {{
+  if (!bytes || bytes < 1024) return (bytes || 0) + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}}
+
+function setProgress(pct) {{
+  if (pct == null) {{
+    progressTrack.style.display = 'none';
+    progressFill.style.width = '0%';
+    return;
+  }}
+  progressTrack.style.display = 'block';
+  progressFill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+}}
 
 async function sendJson(path, payload) {{
   const res = await fetch(path + '?token=' + encodeURIComponent(token), {{
@@ -452,12 +603,18 @@ function updateFileInfo() {{
   previewGrid.innerHTML = files.slice(0, maxBatch).map((file, index) => {{
     const url = URL.createObjectURL(file);
     previewUrls.push(url);
-    return `<div class="preview-item"><button class="preview-remove" type="button" data-remove-index="${{index}}" aria-label="${{escapeHtml(i18n.remove)}}">×</button><div class="preview-thumb"><img src="${{url}}" alt="" /></div><div class="preview-name">${{escapeHtml(file.name || i18n.image)}}</div></div>`;
+    return `<div class="preview-item"><button class="preview-remove" type="button" data-remove-index="${{index}}" aria-label="${{escapeHtml(i18n.remove)}}">×</button><div class="preview-thumb"><img src="${{url}}" alt="" /></div><div class="preview-size">${{escapeHtml(formatBytes(file.size))}}</div><div class="preview-name">${{escapeHtml(file.name || i18n.image)}}</div></div>`;
   }}).join('');
   previewGrid.hidden = false;
 }}
 
-fileInput.addEventListener('change', () => {{ selectedFiles = Array.from(fileInput.files || []); updateFileInfo(); }});
+fileInput.addEventListener('change', () => {{
+  const incoming = Array.from(fileInput.files || []);
+  if (!incoming.length) return;
+  selectedFiles = [...selectedFiles, ...incoming].slice(0, maxBatch + 1);
+  fileInput.value = '';
+  updateFileInfo();
+}});
 
 previewGrid.addEventListener('click', (event) => {{
   const button = event.target && event.target.closest ? event.target.closest('[data-remove-index]') : null;
@@ -481,6 +638,7 @@ setInterval(heartbeat, 4000);
 clearFiles.addEventListener('click', () => {{
   fileStatus.textContent = '';
   successBox.style.display = 'none';
+  setProgress(null);
   resetSelection();
 }});
 
@@ -498,6 +656,7 @@ sendFiles.addEventListener('click', async () => {{
   sendFiles.disabled = true;
   clearFiles.disabled = true;
   successBox.style.display = 'none';
+  setProgress(8);
 
   try {{
     const items = [];
@@ -505,12 +664,14 @@ sendFiles.addEventListener('click', async () => {{
       const file = files[i];
       const label = file.name || `${{i18n.image_label}} ${{i + 1}}`;
       fileStatus.textContent = `${{i18n.preparing}} ${{i + 1}}/${{files.length}} · ${{label}}`;
+      setProgress(Math.round(((i + 1) / (files.length + 1)) * 75));
       if ((file.size || 0) > 12 * 1024 * 1024) throw new Error(label + ' ' + i18n.larger_than);
       const dataUrl = await readImageAsDataUrl(file);
       items.push({{ kind:'data_url', data_url:dataUrl, name:label }});
     }}
 
     fileStatus.textContent = fmt(i18n.sending_batch, {{ count: items.length }});
+    setProgress(85);
     const res = await sendJson('/submit_many', {{ items }});
     const accepted = Number(res.count || 0);
     const ids = Array.isArray(res.ids) ? res.ids : [];
@@ -519,11 +680,13 @@ sendFiles.addEventListener('click', async () => {{
       throw new Error(fmt(i18n.deck_accepted_error, {{ accepted, total: items.length }}));
     }}
 
+    setProgress(100);
     successBox.textContent = fmt(i18n.accepted_success, {{ accepted, total: items.length }});
     successBox.style.display = 'block';
     fileStatus.textContent = fmt(i18n.transfer_complete, {{ accepted, total: items.length }});
     resetSelection();
   }} catch (e) {{
+    setProgress(null);
     fileStatus.textContent = e && e.message ? e.message : String(e);
     sendFiles.disabled = false;
     clearFiles.disabled = false;

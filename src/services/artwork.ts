@@ -29,7 +29,11 @@ export async function imageUrlToDataUrl(url: string, referer = ""): Promise<stri
   if (!raw.length) throw new Error("Empty image response");
   if (raw.length > 16 * 1024 * 1024) throw new Error("Image is too large (over 16 MB)");
   const mime = res.headers.get("content-type")?.split(";")[0] ||
-    (url.toLowerCase().includes(".jpg") || url.toLowerCase().includes(".jpeg") ? "image/jpeg" : url.toLowerCase().includes(".webp") ? "image/webp" : "image/png");
+    (url.toLowerCase().includes(".jpg") || url.toLowerCase().includes(".jpeg")
+      ? "image/jpeg"
+      : url.toLowerCase().includes(".webp")
+        ? "image/webp"
+        : "image/png");
   return `data:${mime};base64,${bytesToBase64(raw)}`;
 }
 
@@ -71,14 +75,24 @@ export async function cropToPngBase64(dataUrl: string, type: ArtworkType, crop: 
   return canvas.toDataURL("image/png").split(",")[1];
 }
 
+function getAppsClient() {
+  const apps = SteamClient?.Apps;
+  if (!apps?.SetCustomArtworkForApp || !apps?.ClearCustomArtworkForApp) {
+    throw new Error("SteamClient.Apps artwork API is unavailable in this SteamOS session.");
+  }
+  return apps;
+}
+
 export async function applyArtwork(appId: number, type: ArtworkType, pngBase64: string): Promise<void> {
+  const apps = getAppsClient();
   const assetType = ASSET_TYPE[type] as any;
-  await SteamClient.Apps.ClearCustomArtworkForApp(appId, assetType);
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  await SteamClient.Apps.SetCustomArtworkForApp(appId, pngBase64, "png", assetType);
+  await apps.ClearCustomArtworkForApp(appId, assetType);
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  await apps.SetCustomArtworkForApp(appId, pngBase64, "png", assetType);
 }
 
 export async function clearArtwork(appId: number, type: ArtworkType): Promise<void> {
+  const apps = getAppsClient();
   const assetType = ASSET_TYPE[type] as any;
-  await SteamClient.Apps.ClearCustomArtworkForApp(appId, assetType);
+  await apps.ClearCustomArtworkForApp(appId, assetType);
 }
